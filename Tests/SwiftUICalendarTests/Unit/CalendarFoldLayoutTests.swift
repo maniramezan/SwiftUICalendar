@@ -51,20 +51,38 @@ struct CalendarFoldLayoutTests {
     @Test("Companion panels require three readable rows, not one")
     func shallowTabletop() {
         let metrics = CalendarMetrics.default
-        #expect(metrics.minimumCompanionPanelHeight == 260)
+        let minimumHeight = metrics.minimumCompanionPanelHeight(width: 900, showsHeader: true)
+        #expect(abs(minimumHeight - 348.8) < 0.01)
         let shallow = CalendarFoldLayout.resolve(
             size: CGSize(width: 900, height: 800),
             blocked: [CGRect(x: 0, y: 180, width: 900, height: 40)],
-            minimumPaneSize: CGSize(width: 332, height: metrics.minimumCompanionPanelHeight),
+            minimumPaneSize: CGSize(width: 332, height: minimumHeight),
             allowsCompanion: true, layoutDirection: .leftToRight)
         #expect(shallow.mode == .single)
         #expect(shallow.primary == CGRect(x: 0, y: 220, width: 900, height: 580))
         let roomy = CalendarFoldLayout.resolve(
             size: CGSize(width: 900, height: 800),
             blocked: [CGRect(x: 0, y: 380, width: 900, height: 40)],
-            minimumPaneSize: CGSize(width: 332, height: metrics.minimumCompanionPanelHeight),
+            minimumPaneSize: CGSize(width: 332, height: minimumHeight),
             allowsCompanion: true, layoutDirection: .leftToRight)
         #expect(roomy.mode == .tabletop)
+    }
+
+    @Test("Companion height counts every row gap and tracks the cell size")
+    func companionHeightBoundary() {
+        let metrics = CalendarMetrics.default
+        #expect(metrics.minimumCompanionPanelHeight(width: 372, showsHeader: true) == 284)
+        let minimumHeight = metrics.minimumCompanionPanelHeight(width: 900, showsHeader: true)
+        func mode(panelHeight: CGFloat) -> CalendarFoldLayout.Mode {
+            CalendarFoldLayout.resolve(
+                size: CGSize(width: 900, height: 800),
+                blocked: [CGRect(x: 0, y: panelHeight, width: 900, height: 40)],
+                minimumPaneSize: CGSize(width: 332, height: minimumHeight),
+                allowsCompanion: true, layoutDirection: .leftToRight
+            ).mode
+        }
+        #expect(mode(panelHeight: minimumHeight) == .tabletop)
+        #expect(mode(panelHeight: minimumHeight - 1) == .single)
     }
 
     @Test("A missing adjacent month keeps a single complete calendar")

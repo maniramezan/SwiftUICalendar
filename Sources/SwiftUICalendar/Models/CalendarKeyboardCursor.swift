@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 
 // MARK: - Keyboard Navigation
@@ -19,6 +20,8 @@ final class CalendarKeyboardCursor {
             MonthSnapshot.Day.identity(for: dayStart)
         }
     }
+
+    private let logger = Logger.swiftUICalendar(for: CalendarKeyboardCursor.self)
 
     /// The focused day, always snapped to the start of the day so per-cell checks are plain `==`.
     var date: Date?
@@ -71,6 +74,20 @@ final class CalendarKeyboardCursor {
     /// asking any scroll container to move.
     func follow(_ date: Date, calendar: Calendar) {
         self.date = calendar.startOfDay(for: date)
+    }
+
+    /// Records the month shown in the companion panel, or `nil` when it is hidden.
+    ///
+    /// A cursor left in a month that is no longer visible would make Return select an unseen day,
+    /// so it returns to the visible month. The calendar itself is not navigated: a touch tap in the
+    /// companion also places the cursor there silently, and navigating would jump months on unfold.
+    func updateCompanionMonth(_ month: MonthIdentifier?, model: CalendarViewModel) {
+        companionMonth = month
+        guard let date else { return }
+        let cursorMonth = model.engine.month(containing: date)
+        guard cursorMonth != model.visibleMonth, cursorMonth != month else { return }
+        logger.debug("Keyboard cursor left the visible months; following the calendar")
+        follow(model.currentDate, calendar: model.engine.calendar)
     }
 
     /// Moves the cursor by `days`, navigating the calendar to keep it visible.

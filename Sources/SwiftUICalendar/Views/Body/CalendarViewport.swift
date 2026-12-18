@@ -38,7 +38,8 @@ struct CalendarViewport<Content: View>: View {
                             preferredSpacing: configuration.layout.preferredColumnSpacing
                                 ?? metrics.itemSpacing,
                             minimumSpacing: configuration.layout.minimumColumnSpacing),
-                        height: metrics.minimumCompanionPanelHeight),
+                        height: metrics.minimumCompanionPanelHeight(
+                            width: geometry.size.width, showsHeader: configuration.showsHeader)),
                     allowsCompanion: nextMonth != nil, layoutDirection: layoutDirection)
                 CalendarFoldPlacement(size: geometry.size, fold: fold) {
                     CalendarViewportContent(
@@ -68,7 +69,11 @@ struct CalendarViewport<Content: View>: View {
                 .onChange(of: fold.secondary == nil ? nil : nextMonth, initial: true) { _, month in
                     logger.debug(
                         "Companion month \(month == nil ? "hidden" : "shown", privacy: .public)")
-                    keyboard?.companionMonth = month
+                    if let model {
+                        keyboard?.updateCompanionMonth(month, model: model)
+                    } else {
+                        keyboard?.companionMonth = month
+                    }
                 }
             }
         }
