@@ -55,8 +55,9 @@ struct CalendarTodayVerticalRevealTests {
 
         let previous = try #require(calendar.date(byAdding: .month, value: -8, to: now))
         try model.navigate(to: previous)
-        #expect(waitForStableRender(hosted.hosting))
-        #expect(frames.inMonth[today] == nil, "\(mode): today's month is still on screen")
+        #expect(
+            waitForStableRender(hosted.hosting) { frames.inMonth[today] == nil },
+            "\(mode): today's month is still on screen")
         // Back at the top, today's mid- or late-month row starts below the fold when it returns.
         rows.contentView.scroll(to: CGPoint(x: rows.contentView.bounds.minX, y: 0))
         rows.reflectScrolledClipView(rows.contentView)
@@ -98,6 +99,11 @@ struct CalendarTodayVerticalRevealTests {
         _ day: Date, in rows: NSScrollView, of hosting: NSView, frames: MeasuredDayFrames,
         _ context: String
     ) throws {
+        waitForStableRender(hosting) {
+            guard let frame = frames.inMonth[day] else { return false }
+            let clip = visibleRect(of: rows, in: hosting)
+            return frame.minY >= clip.minY - 1 && frame.maxY <= clip.maxY + 1
+        }
         let revealed = try #require(frames.inMonth[day], "\(context): today was never laid out")
         let clip = visibleRect(of: rows, in: hosting)
         #expect(
