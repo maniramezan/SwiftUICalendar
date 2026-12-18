@@ -33,6 +33,7 @@ struct CalendarTodayVerticalRevealTests {
             { MeasuringDayView(context: $0, frames: frames) })
         let hosted = hostView(
             CalendarView(model: model, theme: theme, configuration: .init(scrollMode: mode))
+                .environment(\.calendarReducesMotion, true)
                 .environment(
                     \.layoutDirection, identifier == .persian ? .rightToLeft : .leftToRight),
             size: size)
