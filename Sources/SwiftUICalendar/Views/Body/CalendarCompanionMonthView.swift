@@ -4,6 +4,8 @@ import SwiftUI
 struct CalendarCompanionMonthView: View {
     let month: MonthIdentifier
     let keyboard: CalendarKeyboardCursor?
+    /// `false` while the grid overflows the panel, so a sideways swipe scrolls instead of paging.
+    var allowsPaging = true
     @Environment(CalendarViewModel.self) private var model
     @Environment(Typography.self) private var typography
     @Environment(\.calendarConfiguration) private var configuration
@@ -35,6 +37,7 @@ struct CalendarCompanionMonthView: View {
                     )
                 }
                 .frame(maxWidth: .infinity)
+                .modifier(FoldedMonthSwipe(viewModel: model, isEnabled: allowsPaging))
             }
             .scrollBounceBehavior(.basedOnSize)
             .onChange(of: keyboard?.scrollRequest) { _, request in
