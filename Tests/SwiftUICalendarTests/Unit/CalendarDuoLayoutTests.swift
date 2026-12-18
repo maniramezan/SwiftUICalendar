@@ -222,7 +222,11 @@ struct CalendarDuoLayoutTests {
         swipe.changed(CGSize(width: forward / 2, height: 0))
         touched.onSelect(touched.date)
         swipe.ended(CGSize(width: forward, height: 0), CGSize(width: forward, height: 0))
-        #expect(waitForStableRender(mounted.hosting))
+        #expect(
+            waitForStableRender(mounted.hosting) {
+                mounted.probe.primaryRenderedMonths.contains(next)
+                    && mounted.probe.companionRenderedMonths.contains(afterNext)
+            })
 
         #expect(mounted.model.visibleMonth == next)
         #expect(mounted.probe.primaryRenderedMonths.contains(next))
@@ -232,7 +236,7 @@ struct CalendarDuoLayoutTests {
         let back = try #require(mounted.probe.companionSwipe)
         back.changed(CGSize(width: -forward / 2, height: 0))
         back.ended(CGSize(width: -forward, height: 0), CGSize(width: -forward, height: 0))
-        #expect(waitForStableRender(mounted.hosting))
+        #expect(waitForStableRender(mounted.hosting) { mounted.model.visibleMonth == month })
         #expect(mounted.model.visibleMonth == month)
         #expect(mounted.model.selection == .single(nil))
     }
