@@ -6,15 +6,21 @@ struct CalendarFixedMonthView: View {
     let viewModel: CalendarViewModel
     let layoutWidth: CGFloat?
     let keyboard: CalendarKeyboardCursor
+    /// Reports the month whose grid is on screen, initially and after each fade swaps the grid.
+    let onDisplayedMonthChange: (MonthIdentifier) -> Void
     @Environment(\.calendarMetrics) private var metrics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var fade: CalendarMonthFade
     private let logger = Logger.swiftUICalendar(for: Self.self)
 
-    init(viewModel: CalendarViewModel, layoutWidth: CGFloat?, keyboard: CalendarKeyboardCursor) {
+    init(
+        viewModel: CalendarViewModel, layoutWidth: CGFloat?, keyboard: CalendarKeyboardCursor,
+        onDisplayedMonthChange: @escaping (MonthIdentifier) -> Void = { _ in }
+    ) {
         self.viewModel = viewModel
         self.layoutWidth = layoutWidth
         self.keyboard = keyboard
+        self.onDisplayedMonthChange = onDisplayedMonthChange
         _fade = State(initialValue: CalendarMonthFade(month: viewModel.visibleMonth))
     }
 
@@ -32,6 +38,9 @@ struct CalendarFixedMonthView: View {
         }
         .onChange(of: viewModel.visibleMonth) { _, month in
             transition(to: month)
+        }
+        .onChange(of: fade.displayedMonth, initial: true) { _, month in
+            onDisplayedMonthChange(month)
         }
         .onDisappear {
             fade.cancel(showing: viewModel.visibleMonth)

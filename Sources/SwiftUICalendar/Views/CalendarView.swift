@@ -108,9 +108,11 @@ public struct CalendarView: View {
     /// You normally do not call this property directly. SwiftUI evaluates it as part of the
     /// standard `View` lifecycle.
     public var body: some View {
-        CalendarViewport(model: viewModel, keyboard: keyboard) { allowsPaging in
+        // Resolved once: for externally owned state every read of `viewModel` re-syncs the projection.
+        let model = viewModel
+        CalendarViewport(model: model, keyboard: keyboard) { allowsPaging in
             CalendarSurface(
-                viewModel: viewModel, configuration: configuration,
+                viewModel: model, configuration: configuration,
                 allowsPaging: allowsPaging, keyboard: keyboard)
         }
         // Not focusable at all when the host declined every shortcut, so the calendar stops
@@ -124,7 +126,7 @@ public struct CalendarView: View {
                 if let tapped = keyboard.takePendingFocusDate() {
                     keyboard.date = tapped
                 } else {
-                    keyboard.follow(viewModel.currentDate, calendar: viewModel.engine.calendar)
+                    keyboard.follow(model.currentDate, calendar: model.engine.calendar)
                 }
             }
         }
@@ -137,11 +139,11 @@ public struct CalendarView: View {
                 isKeyboardFocused = true
             }
         }
-        .onChange(of: viewModel.currentDate) { _, date in
+        .onChange(of: model.currentDate) { _, date in
             // `follow`, not a scroll request: this also fires when a settled scroll navigates the
             // model, and asking the scroll container to move would fight the user's own gesture.
             guard keyboard.isActive else { return }
-            keyboard.follow(date, calendar: viewModel.engine.calendar)
+            keyboard.follow(date, calendar: model.engine.calendar)
         }
         .onKeyPress(phases: [.down, .repeat]) { press in
             keyboard.hasSeenKeyInput = true
@@ -157,12 +159,12 @@ public struct CalendarView: View {
         }
         .modifier(CalendarAccessibility())
         .modifier(CalendarContentSizing())
-        .environment(viewModel)
+        .environment(model)
         .environment(theme)
         .environment(typography)
         .environment(\.calendarConfiguration, configuration)
-        .environment(\.locale, viewModel.locale)
-        .environment(\.layoutDirection, viewModel.layoutDirection)
+        .environment(\.locale, model.locale)
+        .environment(\.layoutDirection, model.layoutDirection)
         .resolveCalendarMetrics()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -258,6 +260,11 @@ private struct CalendarSurface: View {
 }
 
 /// A single vertical owner for fixed/paged months: headers and every week remain reachable.
+///
+/// The Today control sits at the top of this same scroller, so in a short host a late-month day can
+/// sit below the fold after navigation. Today and keyboard requests therefore reveal their day here,
+/// but only once the month containing it is the one on screen: a fixed month fades between grids,
+/// and scrolling before the swap would find no cell, or the old grid's overflow cell for that date.
 private struct CalendarFixedSurface: View {
     let viewModel: CalendarViewModel
     let configuration: CalendarConfiguration
@@ -265,6 +272,8 @@ private struct CalendarFixedSurface: View {
     let keyboard: CalendarKeyboardCursor
     @Environment(\.calendarMetrics) private var metrics
     @Environment(\.calendarContentWidth) private var contentWidth
+    @State private var reveal = CalendarDayRevealQueue()
+    private let logger = Logger.swiftUICalendar(for: Self.self)
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -276,7 +285,11 @@ private struct CalendarFixedSurface: View {
 
                     if configuration.scrollMode == .none {
                         CalendarFixedMonthView(
-                            viewModel: viewModel, layoutWidth: contentWidth, keyboard: keyboard)
+                            viewModel: viewModel, layoutWidth: contentWidth, keyboard: keyboard
+                        ) { month in
+                            reveal.displayedMonth = month
+                            flushReveal(displayedMonth: month, proxy: proxy)
+                        }
                     } else {
                         CalendarBodyHorizontalView(
                             viewModel: viewModel, allowsPaging: allowsPaging, keyboard: keyboard)
@@ -287,9 +300,80 @@ private struct CalendarFixedSurface: View {
             .scrollBounceBehavior(.basedOnSize)
             .onChange(of: keyboard.scrollRequest) { _, request in
                 guard keyboard.isActive, let request else { return }
-                proxy.scrollTo(request.identity)
+                requestReveal(of: request.dayStart, proxy: proxy)
+            }
+            .onChange(of: viewModel.todayScrollRequest) { _, _ in
+                // `todayReference`, not `currentDate`: an externally owned model only moves
+                // `currentDate` once its owner applies the Today action.
+                let today = viewModel.engine.calendar.startOfDay(for: viewModel.todayReference)
+                requestReveal(of: today, proxy: proxy)
+            }
+            .onChange(of: viewModel.visibleMonth) { _, month in
+                // The pager shows the model's month at once; the fixed month reports its own swap.
+                guard configuration.scrollMode != .none else { return }
+                flushReveal(displayedMonth: month, proxy: proxy)
             }
         }
+    }
+
+    /// The month whose grid is on screen now, which lags the model while a fixed month fades.
+    private var displayedMonth: MonthIdentifier {
+        configuration.scrollMode == .none
+            ? reveal.displayedMonth ?? viewModel.visibleMonth : viewModel.visibleMonth
+    }
+
+    private func requestReveal(of dayStart: Date, proxy: ScrollViewProxy) {
+        let month = viewModel.engine.month(containing: dayStart)
+        // A folded layout's second month scrolls itself; see `CalendarCompanionMonthView`.
+        guard month != keyboard.companionMonth || month == viewModel.visibleMonth else {
+            reveal.clear()
+            return
+        }
+        reveal.enqueue(dayStart, displayedMonth: displayedMonth)
+        logger.debug("Queued day reveal in month \(month.month), year \(month.year)")
+        flushReveal(displayedMonth: displayedMonth, proxy: proxy)
+    }
+
+    private func flushReveal(displayedMonth: MonthIdentifier, proxy: ScrollViewProxy) {
+        guard let dayStart = reveal.pending else { return }
+        let target = viewModel.engine.month(containing: dayStart)
+        guard target == displayedMonth else {
+            guard displayedMonth != reveal.queuedFrom else { return }
+            // A different month settled first: the person navigated elsewhere, so drop the reveal
+            // rather than jumping when its month comes back later.
+            logger.debug(
+                "Dropped day reveal; displayed month \(displayedMonth.month), year \(displayedMonth.year)"
+            )
+            reveal.clear()
+            return
+        }
+        reveal.clear()
+        proxy.scrollTo(MonthSnapshot.Day.identity(for: dayStart))
+        logger.debug("Revealed day in month \(target.month), year \(target.year)")
+    }
+}
+
+/// Bookkeeping for ``CalendarFixedSurface``'s pending reveal.
+///
+/// A reference type rather than `@State` values so recording a request or a month swap does not
+/// invalidate the surface's body.
+@MainActor
+private final class CalendarDayRevealQueue {
+    /// Start of the day awaiting reveal, normalized like every scroll identity in the grid.
+    private(set) var pending: Date?
+    /// The month on screen when the reveal was queued; still showing it is not a reason to drop it.
+    private(set) var queuedFrom: MonthIdentifier?
+    /// The fixed month's grid as last reported, `nil` until it first reports.
+    var displayedMonth: MonthIdentifier?
+
+    func enqueue(_ dayStart: Date, displayedMonth: MonthIdentifier) {
+        pending = dayStart
+        queuedFrom = displayedMonth
+    }
+
+    func clear() {
+        pending = nil
+        queuedFrom = nil
     }
 }
 
