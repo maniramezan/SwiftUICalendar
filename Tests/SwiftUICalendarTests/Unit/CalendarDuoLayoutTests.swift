@@ -317,6 +317,7 @@ struct CalendarDuoLayoutTests {
                 model: model, theme: theme, mode: mode, showsHeader: showsHeader, pose: pose
             )
             .environment(\.dynamicTypeSize, textSize)
+            .environment(\.calendarReducesMotion, true)
             .onCalendarLayoutChange { probe.layoutReports.append($0) }, size: size)
         return Mounted(
             window: hosted.window, hosting: hosted.hosting, model: model, probe: probe, pose: pose)
