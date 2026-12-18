@@ -132,8 +132,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/maniramezan/SwiftCommons",
       "state" : {
-        "revision" : "15242470c3d62ba7ec565e96ea2156c6e1ead15f",
-        "version" : "0.17.0"
+        "revision" : "c7b5d634db0ab796e29f57ea4e13b5e7ed29b56f",
+        "version" : "0.17.1"
       }
     },
     {
@@ -150,8 +150,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/maniramezan/SwiftUIComponents",
       "state" : {
-        "revision" : "34f8f500f989ba4efe0f467e8a33c6b5806403ca",
-        "version" : "0.18.2"
+        "revision" : "c3150a9151a2f7e46ed03f2dc86baf6c3416b7d6",
+        "version" : "0.23.1"
       }
     }
   ],
