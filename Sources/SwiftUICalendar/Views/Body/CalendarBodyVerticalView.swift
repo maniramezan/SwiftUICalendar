@@ -13,6 +13,10 @@ struct CalendarBodyVerticalView: View {
 
     @State private var anchor: MonthIdentifier?
     @State private var requestedAnchor: MonthIdentifier?
+    // Bumped by every window reset that scrolls to its anchor. `.task(id:)` re-fires only when its
+    // id changes, so a reset that keeps the anchor month (a date range change, for example) would
+    // otherwise rebuild the rows without scrolling back to the anchor on macOS.
+    @State private var anchorRequestRevision = 0
     @State private var navigationRevision = 0
     @State private var months: [MonthIdentifier] = []
     @State private var scrollPosition: MonthIdentifier?
@@ -101,7 +105,9 @@ struct CalendarBodyVerticalView: View {
             .onAppear {
                 initializeWindow()
             }
-            .task(id: requestedAnchor) {
+            .task(
+                id: VerticalAnchorRequest(month: requestedAnchor, revision: anchorRequestRevision)
+            ) {
                 guard let target = requestedAnchor else { return }
                 #if !os(macOS)
                 await Task.yield()
@@ -159,6 +165,11 @@ struct CalendarBodyVerticalView: View {
                 )
                 viewModel.previewScrolledMonth(nil)
                 resetWindow()
+            }
+            // A controlled calendar can change its range without moving the current date
+            // (`CalendarState.setDateRange`), so the realized rows must follow the range itself.
+            .onChange(of: viewModel.dateRange) { _, _ in
+                synchronizeDateRange()
             }
             .onChange(of: scrollPosition) { _, position in
                 guard let position else { return }
@@ -278,6 +289,34 @@ struct CalendarBodyVerticalView: View {
         }
     }
 
+    /// Rebuilds the window when the allowed date range changes the months it realizes.
+    ///
+    /// The rows are rebuilt from scratch rather than edited in place: growing the lower bound
+    /// prepends rows above the resting position, which the lazy stack mishandles (see the
+    /// `LazyVStack` `.scrollPosition` note in `AGENTS.md`). A range change that leaves the window's
+    /// months unchanged (a bound moving within its month) keeps the list exactly where it is.
+    private func synchronizeDateRange() {
+        guard let anchor else { return }
+        let updated = windowMonths(around: anchor)
+        guard updated != months else {
+            logger.debug("Date range changed without changing the vertical window")
+            return
+        }
+        let target = currentMonthIdentifier
+        logger.info(
+            "Date range changed the vertical window (\(months.count, privacy: .public) to \(updated.count, privacy: .public) months); resetting on \(target.year, privacy: .public)-\(target.month, privacy: .public)"
+        )
+        settle.cancel()
+        viewModel.previewScrolledMonth(nil)
+        resetWindow(to: target)
+    }
+
+    private func windowMonths(around target: MonthIdentifier) -> [MonthIdentifier] {
+        VerticalMonthWindow.offsets.compactMap {
+            viewModel.monthIdentifier(offset: $0, from: target)
+        }
+    }
+
     /// Applies the final visible month after a user scroll settles. Intermediate positions only move
     /// the header (`previewScrolledMonth(_:)`); the model, which every realized grid observes, is
     /// navigated once at the end of the gesture.
@@ -357,9 +396,7 @@ struct CalendarBodyVerticalView: View {
         // a stale sweep would warm entries keyed to an anchor the window no longer uses.
         prefetch.cancel()
         let target = target ?? currentMonthIdentifier
-        months = VerticalMonthWindow.offsets.compactMap {
-            viewModel.monthIdentifier(offset: $0, from: target)
-        }
+        months = windowMonths(around: target)
         anchor = target
         guard scrollToTarget else { return }
         logger.debug(
@@ -370,7 +407,15 @@ struct CalendarBodyVerticalView: View {
         navigationRevision += 1
         #endif
         requestedAnchor = target
+        anchorRequestRevision += 1
     }
+}
+
+/// Identifies one programmatic scroll to the window's anchor, so `.task(id:)` runs again for a
+/// repeated request to the same month.
+private struct VerticalAnchorRequest: Equatable {
+    let month: MonthIdentifier?
+    let revision: Int
 }
 
 /// Coalesces scroll-driven model updates and brackets the gesture with a signpost interval.
