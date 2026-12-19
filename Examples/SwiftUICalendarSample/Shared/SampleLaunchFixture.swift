@@ -11,6 +11,9 @@ enum SampleLaunchFixture {
     static let architectureKey = "calendar-architecture"
     static let selectionModeKey = "calendar-selection-mode"
     static let scrollModeKey = "calendar-scroll-mode"
+    /// `-calendar-hides-header YES` starts the calendar without its navigation header, so swipes
+    /// and accessibility actions are the only ways left to change month.
+    static let hidesHeaderKey = "calendar-hides-header"
 
     /// The launch arguments that select each given value.
     static func arguments(

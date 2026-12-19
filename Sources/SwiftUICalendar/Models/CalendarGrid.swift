@@ -24,6 +24,9 @@ enum CalendarGrid {
     /// days from the previous month, so 37 cells — exactly six rows. Pinning to this keeps a
     /// fixed-height month from reserving a seventh row that no month can fill.
     static let maximumRowCount = 6
+
+    /// Week-rows a companion panel must show to be worth unfolding: about half a month.
+    static let minimumCompanionRowCount = 3
 }
 
 extension CalendarGrid {

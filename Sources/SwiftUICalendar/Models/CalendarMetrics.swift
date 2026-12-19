@@ -97,11 +97,6 @@ struct CalendarMetrics: Equatable, Sendable {
     let monthFadeOutDuration: Double = 0.12
     let monthFadeInDuration: Double = 0.16
 
-    /// Room for at least half a month, its weekday labels, and navigation controls.
-    var minimumCompanionPanelHeight: CGFloat {
-        3 * minRowHeight + 2 * rowSpacing + weekdayHeaderMinHeight + 2 * headerRowHeight
-    }
-
     /// Geometry, thresholds, and motion for the horizontal month pager.
     let pager: Pager
 
@@ -202,6 +197,19 @@ extension CalendarMetrics {
         let header = showsHeader ? headerRowHeight : 0
         let sections: CGFloat = showsHeader ? 2 : 1
         return minimumHitTarget + header + sections * rowSpacing
+    }
+
+    /// Room for ``CalendarGrid/minimumCompanionRowCount`` rows, the weekday labels, and navigation
+    /// controls, with the day cells sized for a panel `width` wide.
+    ///
+    /// Uses the controls' fixed heights rather than their measured ones: the measurement follows the
+    /// fold decision this feeds, so reading it back could make the decision oscillate.
+    func minimumCompanionPanelHeight(width: CGFloat, showsHeader: Bool) -> CGFloat {
+        let cell = CalendarGridLayout.cellSize(
+            containerWidth: width - 2 * calendarMargin, metrics: self)
+        let rows = CGFloat(CalendarGrid.minimumCompanionRowCount)
+        return controlsHeight(showsHeader: showsHeader) + weekdayHeaderHeight(cellSize: cell)
+            + rows * (max(minRowHeight, cell) + rowSpacing)
     }
 
     /// Height of six rows of `cell`-sized days, the weekday header, and `controls` above them.

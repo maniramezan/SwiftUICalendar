@@ -55,7 +55,9 @@ struct CalendarReviewRegressionSnapshotTests {
             let fold = CalendarFoldLayout.resolve(
                 size: CGSize(width: 900, height: 800),
                 blocked: [CGRect(x: 0, y: 180, width: 900, height: 40)],
-                minimumPaneSize: CGSize(width: 332, height: metrics.minimumCompanionPanelHeight),
+                minimumPaneSize: CGSize(
+                    width: 332,
+                    height: metrics.minimumCompanionPanelHeight(width: 900, showsHeader: true)),
                 allowsCompanion: true, layoutDirection: direction)
             return
                 "\(direction): \(fold.mode) primary=\(fold.primary) secondary=\(String(describing: fold.secondary))"
