@@ -59,7 +59,8 @@ struct CalendarIdealHeight: Sendable {
                     cellWidth: metrics.minCellSize,
                     preferredSpacing: layout.preferredColumnSpacing ?? metrics.itemSpacing,
                     minimumSpacing: layout.minimumColumnSpacing),
-                height: metrics.minimumCompanionPanelHeight),
+                height: metrics.minimumCompanionPanelHeight(
+                    width: width, showsHeader: showsHeader)),
             allowsCompanion: allowsCompanion, layoutDirection: .leftToRight)
         let panelWidth = max(fold.primary.width, fold.secondary?.width ?? 0)
         switch fold.mode {
