@@ -92,6 +92,8 @@ struct CalendarAccessibilityIDTests {
             CalendarAccessibilityID.yearPagePreviousButton,
             CalendarAccessibilityID.yearPageNextButton,
             CalendarAccessibilityID.yearPickerDoneButton,
+            CalendarAccessibilityID.primaryPanel,
+            CalendarAccessibilityID.companionPanel,
         ] + CalendarScrollMode.allCases.map(\.accessibilityIdentifier)
         + CalendarHorizontalHeightMode.allCases.map(\.accessibilityIdentifier)
 }

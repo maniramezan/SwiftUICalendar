@@ -1,5 +1,6 @@
 import OSLog
 import SwiftUI
+import SwiftUICalendarAccessibility
 
 // MARK: - Viewport
 
@@ -50,6 +51,8 @@ struct CalendarViewport<Content: View>: View {
                     .environment(
                         \.calendarConfiguration,
                         fold.secondary == nil ? configuration : foldedPrimaryConfiguration)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(CalendarAccessibilityID.primaryPanel)
 
                     if let secondary = fold.secondary, let nextMonth {
                         CalendarViewportContent(size: secondary.size) { allowsPaging in
@@ -60,6 +63,8 @@ struct CalendarViewport<Content: View>: View {
                         .environment(\.calendarIsCompanionPanel, true)
                         .environment(\.calendarConfiguration, companionConfiguration)
                         .environment(\.calendarLayoutObserver, nil)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier(CalendarAccessibilityID.companionPanel)
                     }
                 }
                 .environment(\.layoutDirection, .leftToRight)
