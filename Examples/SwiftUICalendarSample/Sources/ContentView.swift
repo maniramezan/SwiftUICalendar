@@ -235,7 +235,8 @@ private struct SampleCalendarPath: View {
     private var configuration: CalendarConfiguration {
         CalendarConfiguration(
             scrollMode: scrollMode,
-            horizontalHeightMode: horizontalHeightMode
+            horizontalHeightMode: horizontalHeightMode,
+            showsHeader: !UserDefaults.standard.bool(forKey: SampleLaunchFixture.hidesHeaderKey)
         )
     }
 

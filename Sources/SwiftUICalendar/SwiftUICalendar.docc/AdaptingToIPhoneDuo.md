@@ -24,7 +24,11 @@ scrolling, so shorter panels keep every week reachable.
 
 The primary panel retains fixed or horizontal month paging. While two panels are visible, vertical
 mode shows a single month in its primary panel instead of repeating the companion month in a
-continuous list; use the navigation header to change the spread. Each month still scrolls vertically
+continuous list. Swipe horizontally on either panel to move the spread one month, in the calendar's
+reading direction, even with the navigation header hidden; the header, keyboard shortcuts, and
+accessibility actions change it too. A swipe never selects the day it starts on, never moves past
+`CalendarState.dateRange`, and while a panel's grid overflows its width the swipe scrolls to the
+clipped columns instead. Each month still scrolls vertically
 when its weeks exceed the panel height. The companion presents the following month as a fixed
 month. Navigating the primary month updates the companion to match. Both panels use the same
 selection, including ranges that cross the month boundary, and the same custom day renderer. Overflow

@@ -296,6 +296,12 @@ private struct CalendarFixedSurface: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
+                // A fixed month in a fold has no other touch way to change month; the pager owns
+                // its own swipe.
+                .modifier(
+                    FoldedMonthSwipe(
+                        viewModel: viewModel,
+                        isEnabled: allowsPaging && configuration.scrollMode == .none))
             }
             .scrollBounceBehavior(.basedOnSize)
             .onChange(of: keyboard.scrollRequest) { _, request in

@@ -193,17 +193,114 @@ struct CalendarDuoLayoutTests {
         #expect(mounted.probe.layoutReports.count == 1)
     }
 
+    @Test(
+        "A swipe moves both folded panels a month without selecting the day it began on",
+        arguments: [CalendarConfiguration.ScrollMode.none, .vertical],
+        [Calendar.Identifier.gregorian, .persian])
+    func foldedSwipe(mode: CalendarConfiguration.ScrollMode, identifier: Calendar.Identifier) throws
+    {
+        let mounted = try mount(
+            mode: mode, identifier: identifier, showsHeader: false,
+            regions: [CGRect(x: 430, y: 0, width: 40, height: 800)])
+        defer { mounted.window.contentView = nil }
+        #expect(waitForStableRender(mounted.hosting))
+        expectNonBlankRender(
+            mounted.hosting, size: CGSize(width: 900, height: 800), "folded \(mode)/\(identifier)")
+        #expect(panelScrollViews(in: mounted.hosting).count == 2)
+        let month = mounted.model.visibleMonth
+        let next = try #require(mounted.model.monthIdentifier(offset: 1))
+        let afterNext = try #require(mounted.model.monthIdentifier(offset: 2))
+        let swipe = try #require(mounted.probe.primarySwipe)
+        #expect(mounted.probe.companionSwipe != nil)
+        // In reading order: a right-to-left calendar shows the next months on a swipe to the right.
+        let forward: CGFloat = mounted.model.layoutDirection == .rightToLeft ? 160 : -160
+        let touched = try #require(mounted.probe.primaryContexts.values.first)
+        mounted.probe.primaryRenderedMonths.removeAll()
+        mounted.probe.companionRenderedMonths.removeAll()
+
+        // The day under the finger fires its button at touch-up, inside the swipe.
+        swipe.changed(CGSize(width: forward / 2, height: 0))
+        touched.onSelect(touched.date)
+        swipe.ended(CGSize(width: forward, height: 0), CGSize(width: forward, height: 0))
+        #expect(
+            waitForStableRender(mounted.hosting) {
+                mounted.probe.primaryRenderedMonths.contains(next)
+                    && mounted.probe.companionRenderedMonths.contains(afterNext)
+            })
+
+        #expect(mounted.model.visibleMonth == next)
+        #expect(mounted.probe.primaryRenderedMonths.contains(next))
+        #expect(mounted.probe.companionRenderedMonths.contains(afterNext))
+        #expect(mounted.model.selection == .single(nil))
+
+        let back = try #require(mounted.probe.companionSwipe)
+        back.changed(CGSize(width: -forward / 2, height: 0))
+        back.ended(CGSize(width: -forward, height: 0), CGSize(width: -forward, height: 0))
+        #expect(waitForStableRender(mounted.hosting) { mounted.model.visibleMonth == month })
+        #expect(mounted.model.visibleMonth == month)
+        #expect(mounted.model.selection == .single(nil))
+    }
+
+    @Test("A vertical drag and a swipe past the last allowed month leave a fold alone")
+    func foldedSwipeRefusals() throws {
+        let mounted = try mount(
+            showsHeader: false, regions: [CGRect(x: 430, y: 0, width: 40, height: 800)])
+        defer { mounted.window.contentView = nil }
+        #expect(waitForStableRender(mounted.hosting))
+        let month = mounted.model.visibleMonth
+        let swipe = try #require(mounted.probe.primarySwipe)
+        swipe.ended(CGSize(width: -160, height: 240), CGSize(width: -160, height: 240))
+        #expect(waitForStableRender(mounted.hosting))
+        #expect(mounted.model.visibleMonth == month)
+
+        let last = try mount(
+            lastPairOnly: true, showsHeader: false,
+            regions: [CGRect(x: 430, y: 0, width: 40, height: 800)])
+        defer { last.window.contentView = nil }
+        #expect(waitForStableRender(last.hosting))
+        let first = last.model.visibleMonth
+        let final = try #require(last.model.monthIdentifier(offset: 1))
+        #expect(panelScrollViews(in: last.hosting).count == 2)
+        let lastSwipe = try #require(last.probe.primarySwipe)
+        lastSwipe.ended(CGSize(width: -160, height: 0), CGSize(width: -160, height: 0))
+        #expect(waitForStableRender(last.hosting))
+        #expect(last.model.visibleMonth == final)
+        // The last allowed month has no companion, so the fold falls back to one panel.
+        #expect(panelScrollViews(in: last.hosting).count == 1)
+        #expect(last.model.monthIdentifier(offset: 1) == nil)
+        lastSwipe.ended(CGSize(width: -160, height: 0), CGSize(width: -160, height: 0))
+        #expect(waitForStableRender(last.hosting))
+        #expect(last.model.visibleMonth == final)
+        #expect(last.model.visibleMonth != first)
+    }
+
+    @Test("A single unfolded month takes no folded swipe")
+    func unfoldedSwipe() throws {
+        let mounted = try mount(showsHeader: false)
+        defer { mounted.window.contentView = nil }
+        #expect(waitForStableRender(mounted.hosting))
+        #expect(!mounted.probe.primaryContexts.isEmpty)
+        #expect(mounted.probe.primarySwipe == nil)
+    }
+
     private func mount(
         mode: CalendarConfiguration.ScrollMode = .none,
         identifier: Calendar.Identifier = .gregorian,
         selection: CalendarViewModel.Selection = .single(nil),
         lastMonthOnly: Bool = false,
+        lastPairOnly: Bool = false,
+        showsHeader: Bool = true,
         size: CGSize = CGSize(width: 900, height: 800), regions: [CGRect] = [],
         textSize: DynamicTypeSize = .large
     ) throws -> Mounted {
         let pinned = CalendarViewModel.snapshot(identifier: identifier, selection: selection)
         var state = pinned.state
         if lastMonthOnly { try state.setDateRange(.onOrBefore(pinned.currentDate)) }
+        if lastPairOnly {
+            let nextMonth = try #require(
+                pinned.engine.calendar.date(byAdding: .month, value: 1, to: pinned.currentDate))
+            try state.setDateRange(.onOrBefore(nextMonth))
+        }
         let model = CalendarViewModel(state: state)
         let next = model.monthIdentifier(offset: 1) ?? model.visibleMonth
         let probe = PanelProbe(model: model, next: next)
@@ -216,9 +313,12 @@ struct CalendarDuoLayoutTests {
         let pose = DuoTestPose()
         pose.regions = regions
         let hosted = hostView(
-            DuoTestCalendar(model: model, theme: theme, mode: mode, pose: pose)
-                .environment(\.dynamicTypeSize, textSize)
-                .onCalendarLayoutChange { probe.layoutReports.append($0) }, size: size)
+            DuoTestCalendar(
+                model: model, theme: theme, mode: mode, showsHeader: showsHeader, pose: pose
+            )
+            .environment(\.dynamicTypeSize, textSize)
+            .environment(\.calendarReducesMotion, true)
+            .onCalendarLayoutChange { probe.layoutReports.append($0) }, size: size)
         return Mounted(
             window: hosted.window, hosting: hosted.hosting, model: model, probe: probe, pose: pose)
     }
@@ -282,6 +382,9 @@ private final class PanelProbe {
     var primaryContexts: [Date: CalendarDayContext] = [:]
     var companionContexts: [Date: CalendarDayContext] = [:]
     var primaryRenderedMonths: Set<MonthIdentifier> = []
+    var companionRenderedMonths: Set<MonthIdentifier> = []
+    var primarySwipe: FoldedMonthSwipeHandlers?
+    var companionSwipe: FoldedMonthSwipeHandlers?
     var layoutReports: [CalendarLayoutInfo] = []
 
     init(model: CalendarViewModel, next: MonthIdentifier) {
@@ -290,9 +393,13 @@ private final class PanelProbe {
     }
 
     func record(context: CalendarDayContext, companionPanel: Bool, frame: CGRect? = nil) {
-        if context.isInCurrentMonth, !companionPanel {
-            primaryRenderedMonths.insert(
-                CalendarEngine(calendar: context.calendar).month(containing: context.date))
+        if context.isInCurrentMonth {
+            let month = CalendarEngine(calendar: context.calendar).month(containing: context.date)
+            if companionPanel {
+                companionRenderedMonths.insert(month)
+            } else {
+                primaryRenderedMonths.insert(month)
+            }
         }
         let frames = companionPanel ? companion : primary
         guard context.isInCurrentMonth, frames.shouldRecord(context.date) else { return }
@@ -309,6 +416,7 @@ private struct PanelDay: CalendarDayView {
     let context: CalendarDayContext
     var probe: PanelProbe?
     @Environment(\.calendarIsCompanionPanel) private var companionPanel
+    @Environment(\.calendarFoldedMonthSwipe) private var swipe
 
     init(context: CalendarDayContext) {
         self.context = context
@@ -330,6 +438,13 @@ private struct PanelDay: CalendarDayView {
             .onChange(of: context.isSelected, initial: true) { _, _ in
                 probe?.record(context: context, companionPanel: companionPanel)
             }
+            .onAppear {
+                if companionPanel {
+                    probe?.companionSwipe = swipe
+                } else {
+                    probe?.primarySwipe = swipe
+                }
+            }
     }
 }
 
@@ -337,11 +452,15 @@ private struct DuoTestCalendar: View {
     let model: CalendarViewModel
     let theme: Theme
     let mode: CalendarConfiguration.ScrollMode
+    let showsHeader: Bool
     let pose: DuoTestPose
 
     var body: some View {
-        CalendarView(model: model, theme: theme, configuration: .init(scrollMode: mode))
-            .environment(\.calendarFoldRegions, pose.regions)
+        CalendarView(
+            model: model, theme: theme,
+            configuration: .init(scrollMode: mode, showsHeader: showsHeader)
+        )
+        .environment(\.calendarFoldRegions, pose.regions)
     }
 }
 #endif
