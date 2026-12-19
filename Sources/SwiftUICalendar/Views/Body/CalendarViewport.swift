@@ -50,7 +50,8 @@ struct CalendarViewport<Content: View>: View {
                     .environment(\.calendarHasCompanionMonth, fold.secondary != nil)
                     .environment(
                         \.calendarConfiguration,
-                        fold.secondary == nil ? configuration : foldedPrimaryConfiguration)
+                        fold.secondary == nil ? configuration : foldedPrimaryConfiguration
+                    )
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(CalendarAccessibilityID.primaryPanel)
 
