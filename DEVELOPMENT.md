@@ -9,6 +9,7 @@
 - Use `swift build -c debug` for quick package builds.
 - Use `swift test` for all package-level test targets.
 - Use the Xcode sample project for interactive previews; the package exposes a library, not an executable.
+- The sample project references the package by a path that ends in the checkout's own directory name (`../../../SwiftUICalendar`), because Xcode derives a local package's identity from the last path component. A git worktree builds the sample only when its directory is named `SwiftUICalendar`: `git worktree add ../worktrees/<branch>/SwiftUICalendar -b <branch>`. Any other name fails with "The package name “SwiftUICalendar” does not uniquely refer to a package".
 
 ## Testing Guidelines
 

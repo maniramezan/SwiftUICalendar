@@ -16,6 +16,13 @@ public enum CalendarAccessibilityID {
         "\(dayMonthPrefix(year: year, month: month))\(day)"
     }
 
+    // MARK: - Panels
+
+    /// The calendar's primary month. Always present.
+    public static let primaryPanel = "calendar-panel-primary"
+    /// The second month a folded device shows beside the primary one. Present only then.
+    public static let companionPanel = "calendar-panel-companion"
+
     // MARK: - Header controls
 
     public static let monthButton = "calendar-month-button"
