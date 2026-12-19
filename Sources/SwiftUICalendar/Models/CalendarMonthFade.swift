@@ -1,5 +1,20 @@
 import SwiftUI
 
+private struct CalendarMotionOverrideKey: EnvironmentKey {
+    static let defaultValue: Bool? = nil
+}
+
+extension EnvironmentValues {
+    /// Forces the fixed surface's month fade on or off regardless of the system setting.
+    ///
+    /// Tests that host the calendar without a display set this to `true`, because the fade
+    /// finishes on Core Animation completions that a headless runner never delivers.
+    var calendarReducesMotion: Bool? {
+        get { self[CalendarMotionOverrideKey.self] }
+        set { self[CalendarMotionOverrideKey.self] = newValue }
+    }
+}
+
 @MainActor
 @Observable
 final class CalendarMonthFade {

@@ -59,6 +59,24 @@ func waitForStableRender(
         requiredStableFrames: requiredStableFrames, pollInterval: pollInterval)
 }
 
+/// Re-runs ``waitForStableRender(_:timeout:minimumFrames:requiredStableFrames:pollInterval:)``
+/// until `condition` holds or `attempts` settles have passed.
+///
+/// Animation-driven transitions (the fixed surface's month fade) finish on animation completions
+/// that can lag well behind a stable frame on a loaded runner, so one settle is not always enough.
+/// Returns whether `condition` held at the end.
+@discardableResult
+@MainActor
+func waitForStableRender(
+    _ view: NSView, attempts: Int = 8, until condition: () -> Bool
+) -> Bool {
+    for _ in 0..<attempts {
+        waitForStableRender(view)
+        if condition() { return true }
+    }
+    return condition()
+}
+
 // MARK: - Blank-render Detection
 
 /// Renders an empty view at `size`, to compare a hosted view's pixels against.

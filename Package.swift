@@ -5,15 +5,15 @@ import PackageDescription
 
 let tcaDependencies: [Package.Dependency] = [
     .package(url: "https://github.com/pointfreeco/combine-schedulers", from: "1.2.2"),
-    .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.17.1"),
+    .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.17.2"),
     .package(url: "https://github.com/pointfreeco/swift-clocks", from: "1.1.1"),
     .package(url: "https://github.com/pointfreeco/swift-navigation", from: "2.11.2"),
     .package(url: "https://github.com/pointfreeco/swift-sharing", from: "2.10.1"),
-    .package(url: "https://github.com/pointfreeco/swift-case-paths", from: "1.10.0"),
+    .package(url: "https://github.com/pointfreeco/swift-case-paths", from: "1.11.1"),
     .package(url: "https://github.com/pointfreeco/swift-perception", from: "2.0.12"),
     .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.7.3"),
 
-    .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.26.2"),
+    .package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.27.0"),
 ]
 
 let package = Package(
@@ -31,18 +31,18 @@ let package = Package(
         .library(name: "SwiftUICalendarTCA", targets: ["SwiftUICalendarTCA"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/maniramezan/SwiftTestCommons.git", from: "0.4.0"),
+        .package(url: "https://github.com/maniramezan/SwiftTestCommons.git", from: "0.7.0"),
         .package(
             url: "https://github.com/maniramezan/SwiftCommons",
-            .upToNextMajor(from: "0.17.0")
+            .upToNextMajor(from: "0.22.0")
         ),
         .package(
             url: "https://github.com/maniramezan/SwiftUIComponents",
-            .upToNextMajor(from: "0.18.1")
+            .upToNextMajor(from: "0.31.1")
         ),
         .package(
             url: "https://github.com/pointfreeco/swift-snapshot-testing",
-            from: "1.19.4"
+            from: "1.19.7"
         ),
     ] + tcaDependencies,
     targets: [

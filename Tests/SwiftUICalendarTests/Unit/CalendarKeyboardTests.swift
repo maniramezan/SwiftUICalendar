@@ -126,6 +126,26 @@ struct CalendarKeyboardTests {
         #expect(model.state == state)
     }
 
+    @Test("A hidden companion returns a cursor in it to the visible month")
+    func hiddenCompanionReturnsCursor() throws {
+        let model = CalendarViewModel.test(identifier: .gregorian)
+        let next = try #require(model.monthIdentifier(offset: 1))
+        let cursor = CalendarKeyboardCursor()
+        cursor.updateCompanionMonth(next, model: model)
+        let companionDate = try #require(model.engine.navigationDate(in: next, preferredDay: 15))
+        cursor.date = companionDate
+        cursor.updateCompanionMonth(next, model: model)
+        #expect(cursor.date == companionDate)
+        let visible = model.visibleMonth
+        cursor.updateCompanionMonth(nil, model: model)
+        #expect(cursor.companionMonth == nil)
+        #expect(model.visibleMonth == visible)
+        let followed = try #require(cursor.date)
+        #expect(model.engine.month(containing: followed) == visible)
+        cursor.updateCompanionMonth(nil, model: model)
+        #expect(cursor.date == followed)
+    }
+
     @Test("Range limits stop movement without changing focus")
     func rangeBoundary() throws {
         let model = CalendarViewModel.test()

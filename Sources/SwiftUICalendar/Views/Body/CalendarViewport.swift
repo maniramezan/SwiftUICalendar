@@ -38,7 +38,8 @@ struct CalendarViewport<Content: View>: View {
                             preferredSpacing: configuration.layout.preferredColumnSpacing
                                 ?? metrics.itemSpacing,
                             minimumSpacing: configuration.layout.minimumColumnSpacing),
-                        height: metrics.minimumCompanionPanelHeight),
+                        height: metrics.minimumCompanionPanelHeight(
+                            width: geometry.size.width, showsHeader: configuration.showsHeader)),
                     allowsCompanion: nextMonth != nil, layoutDirection: layoutDirection)
                 CalendarFoldPlacement(size: geometry.size, fold: fold) {
                     CalendarViewportContent(
@@ -46,10 +47,14 @@ struct CalendarViewport<Content: View>: View {
                     )
                     .environment(\.layoutDirection, layoutDirection)
                     .environment(\.calendarHasCompanionMonth, fold.secondary != nil)
+                    .environment(
+                        \.calendarConfiguration,
+                        fold.secondary == nil ? configuration : foldedPrimaryConfiguration)
 
                     if let secondary = fold.secondary, let nextMonth {
-                        CalendarViewportContent(size: secondary.size) { _ in
-                            CalendarCompanionMonthView(month: nextMonth, keyboard: keyboard)
+                        CalendarViewportContent(size: secondary.size) { allowsPaging in
+                            CalendarCompanionMonthView(
+                                month: nextMonth, keyboard: keyboard, allowsPaging: allowsPaging)
                         }
                         .environment(\.layoutDirection, layoutDirection)
                         .environment(\.calendarIsCompanionPanel, true)
@@ -68,7 +73,11 @@ struct CalendarViewport<Content: View>: View {
                 .onChange(of: fold.secondary == nil ? nil : nextMonth, initial: true) { _, month in
                     logger.debug(
                         "Companion month \(month == nil ? "hidden" : "shown", privacy: .public)")
-                    keyboard?.companionMonth = month
+                    if let model {
+                        keyboard?.updateCompanionMonth(month, model: model)
+                    } else {
+                        keyboard?.companionMonth = month
+                    }
                 }
             }
         }
@@ -104,6 +113,14 @@ struct CalendarViewport<Content: View>: View {
             controlsHeight: max(
                 metrics.controlsHeight(showsHeader: configuration.showsHeader),
                 panelHeaders.primaryHeight + metrics.rowSpacing))
+    }
+
+    /// A fold shows a vertical calendar's primary month as a fixed grid, like its companion. Its
+    /// margins and Today placement must follow that grid, not the vertical list's inset months.
+    private var foldedPrimaryConfiguration: CalendarConfiguration {
+        var primary = configuration
+        if primary.scrollMode == .vertical { primary.scrollMode = .none }
+        return primary
     }
 
     private var companionConfiguration: CalendarConfiguration {
