@@ -112,7 +112,9 @@ struct ContentView: View {
 
     private var usesSettingsSheet: Bool {
         #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .phone
+        // An iPad inspector is dismissed by rotating from landscape back to portrait, and the
+        // Settings button then needs several taps to bring it back. A sheet survives rotation.
+        true
         #else
         false
         #endif
@@ -259,12 +261,14 @@ private struct SampleCalendarPath: View {
     }
 }
 
-/// Settings beside the calendar in regular width, as a sheet in compact width.
+/// Settings as a sheet on iOS, and beside the calendar in an inspector on macOS.
 ///
-/// One `.inspector` covering both failed in two ways. Attached outside the `NavigationStack`, the
-/// iPad column stopped opening from the app's second launch on. Attached inside it, the compact
-/// sheet lost its navigation bar — title and Done hoisted into the covered calendar's bar — and
-/// regular width gained a Done that lingered after close. So each width gets its own presentation.
+/// iPad used the inspector too, but rotating from landscape back to portrait dismissed it. One
+/// `.inspector` covering every width also failed in two ways. Attached outside the
+/// `NavigationStack`, the iPad column stopped opening from the app's second launch on. Attached
+/// inside it, the compact sheet lost its navigation bar — title and Done hoisted into the covered
+/// calendar's bar — and regular width gained a Done that lingered after close. So each platform
+/// gets its own presentation.
 private struct SettingsPresentation<Settings: View>: ViewModifier {
     @Binding var isPresented: Bool
     let usesSheet: Bool
