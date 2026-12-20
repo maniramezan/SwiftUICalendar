@@ -29,6 +29,21 @@ struct CalendarIdealHeightTests {
         #expect(CalendarMetrics.default.sixRowHeight(cell: 44, controls: 104) == 444)
     }
 
+    @Test("A fixed month's height covers a measured header taller than the fixed estimate")
+    func fixedMonthCoversMeasuredHeader() {
+        let metrics = CalendarMetrics.default
+        let measured = metrics.controlsHeight(showsHeader: true) + 60
+        let estimated = CalendarIdealHeight(
+            metrics: metrics, showsHeader: true, growsCells: false, hostHeight: nil)
+        let ideal = CalendarIdealHeight(
+            metrics: metrics, showsHeader: true, growsCells: false, hostHeight: nil,
+            controlsHeight: measured)
+        let cell = CalendarGridLayout.cellSize(
+            containerWidth: 390 - 2 * metrics.calendarMargin, metrics: metrics)
+        #expect(ideal(390) >= metrics.sixRowHeight(cell: cell, controls: measured))
+        #expect(ideal(390) > estimated(390))
+    }
+
     @Test("Book folds use the standard ideal height without removing a companion")
     func bookFoldHeight() {
         let metrics = CalendarMetrics.default

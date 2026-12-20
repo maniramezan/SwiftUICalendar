@@ -50,7 +50,9 @@ struct CalendarIdealHeight: Sendable {
                 width: width, hostHeight: hostHeight.map { $0 - 2 * metrics.calendarMargin },
                 controls: controls)
         } else {
-            height = standardHeight
+            // The measured header can outgrow the fixed estimate at large text sizes. A height
+            // short of the content makes the fixed surface's own scroller trap the host's drags.
+            height = max(standardHeight, standardPanelHeight(width: width, controls: controls))
         }
         let fold = CalendarFoldLayout.resolve(
             size: CGSize(width: width, height: height), blocked: foldRegions,
