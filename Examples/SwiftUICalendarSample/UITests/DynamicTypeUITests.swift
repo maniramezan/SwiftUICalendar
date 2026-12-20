@@ -11,6 +11,11 @@ final class DynamicTypeUITests: SampleUITestCase {
     private static let dayCellTimeout: TimeInterval = 10
     private static let rotationTimeout: TimeInterval = 10
     private static let maximumHorizontalScrollAttempts = 8
+    // Horizontal drags stay in the leading part of the window. A device can reserve a trailing
+    // safe area (the iPhone Duo reserves 84pt), and a drag that starts there never reaches the
+    // calendar's scroll view, so the window width is not the scrollable width.
+    private static let horizontalDragNear: CGFloat = 0.1
+    private static let horizontalDragFar: CGFloat = 0.7
     private static let revealDragStart: CGFloat = 0.9
     private static let revealDragEnd: CGFloat = 0.4
     private static let dragPressDuration: TimeInterval = 0.05
@@ -143,15 +148,22 @@ final class DynamicTypeUITests: SampleUITestCase {
         if orientation.isLandscape {
             XCTAssertGreaterThan(window.width, window.height)
         }
-        let bounds =
+        var bounds =
             hostWidth.map { width in
                 window.insetBy(dx: max(0, (window.width - width) / 2), dy: 0)
             } ?? window
         if let hostWidth {
+            // The fixture's padding sits inside any trailing safe area, so the hosted calendar can
+            // be narrower than the host width. The calendar's own panel is the real viewport.
+            let panel = app.descendants(matching: .any)[CalendarAccessibilityID.primaryPanel]
+                .firstMatch
+            XCTAssertTrue(panel.waitForExistence(timeout: Self.dayCellTimeout))
+            bounds = bounds.intersection(panel.frame)
             XCTAssertLessThanOrEqual(bounds.width, hostWidth + Self.frameTolerance)
         }
         for mode in CalendarScrollMode.allCases {
             try XCTContext.runActivity(named: "\(mode): both edge columns are reachable") { _ in
+                returnToTop(in: app)
                 app.chooseScrollMode(mode)
                 let row = try visibleFullRow(in: app, bounds: bounds, mode: mode)
                 let leading = try XCTUnwrap(row.first)
@@ -161,14 +173,18 @@ final class DynamicTypeUITests: SampleUITestCase {
                 // date back into view without relaunching or changing the displayed month.
                 for _ in 0..<Self.maximumHorizontalScrollAttempts
                 where leading.frame.minX < bounds.minX - Self.frameTolerance {
-                    dragHorizontally(in: app, bounds: bounds, rowY: rowY, from: 0.15, to: 0.85)
+                    dragHorizontally(
+                        in: app, bounds: bounds, rowY: rowY,
+                        from: Self.horizontalDragNear, to: Self.horizontalDragFar)
                 }
                 XCTAssertGreaterThanOrEqual(leading.frame.minX, bounds.minX - Self.frameTolerance)
                 // Maximum text can require more than one viewport of horizontal travel. The drag
                 // stays on the row's line even after the trailing date moves offscreen.
                 for _ in 0..<Self.maximumHorizontalScrollAttempts
                 where trailing.frame.maxX > bounds.maxX + Self.frameTolerance {
-                    dragHorizontally(in: app, bounds: bounds, rowY: rowY, from: 0.85, to: 0.15)
+                    dragHorizontally(
+                        in: app, bounds: bounds, rowY: rowY,
+                        from: Self.horizontalDragFar, to: Self.horizontalDragNear)
                 }
                 XCTAssertLessThanOrEqual(
                     trailing.frame.maxX, bounds.maxX + Self.frameTolerance,
@@ -243,6 +259,24 @@ final class DynamicTypeUITests: SampleUITestCase {
         start.press(
             forDuration: Self.dragPressDuration, thenDragTo: end, withVelocity: .slow,
             thenHoldForDuration: Self.dragHoldDuration)
+    }
+
+    /// Scrolls the previous mode's reveal back, because the navigation bar's Settings button leaves
+    /// the accessibility tree while the page is scrolled well under the bar. The next mode is
+    /// chosen through that button.
+    @MainActor
+    private func returnToTop(in app: XCUIApplication) {
+        let settings = app.buttons[CalendarSampleAccessibilityID.settings]
+        let window = app.windows.firstMatch
+        for _ in 0..<Self.maximumHorizontalScrollAttempts where !settings.exists {
+            let start = window.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: Self.revealDragEnd))
+            let end = window.coordinate(
+                withNormalizedOffset: CGVector(dx: 0.5, dy: Self.revealDragStart))
+            start.press(
+                forDuration: Self.dragPressDuration, thenDragTo: end, withVelocity: .slow,
+                thenHoldForDuration: Self.dragHoldDuration)
+        }
     }
 
     /// The row's own line, kept below the navigation bar and inside the window, so a horizontal
